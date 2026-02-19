@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, redirect, session
+from flask import Flask, render_template, request, redirect, session,flash
 from flask_sqlalchemy import SQLAlchemy
 import bcrypt
 app = Flask(__name__)
@@ -8,8 +8,8 @@ app.secret_key = 'secret_key'
 class User(db.Model):
     id = db.Column(db.Integer, primary_key = True)
     name = db.Column(db.String(100), nullable = False)
-    email = db.Column(db.String(100), unique = True)
-    password = db.Column(db.String(100))
+    email = db.Column(db.String(100), unique = True,nullable = False)
+    password = db.Column(db.String(100),nullable = False)
     
     def __init__(self, name, email, password):
         self.name = name
@@ -30,14 +30,29 @@ def home():
 @app.route("/register", methods=['GET','POST'])
 def register():
     if request.method == 'POST':
-        name = request.form['name']
-        email = request.form['email']
-        password = request.form['password']
-        
+        name = request.form.get('name', '').strip()
+        email = request.form.get('email', '').strip()
+        password = request.form.get('password', '').strip()
+
+        if not name or not email or not password:
+            flash("All fields are required!", "danger")
+            return redirect("/")
+
+       
+        if len(password) < 6:
+            flash("Password must be at least 6 characters", "danger")
+            return redirect("/register") 
+        if User.query.filter_by(email=email).first():
+            flash("Email is already registered!", "danger")
+            return redirect("/register")
+
         new_user = User(name=name, email=email, password=password)
         db.session.add(new_user)
         db.session.commit()
+
+        flash("Registration successful! Please login.", "success")
         return redirect('/login')
+
     return render_template("register.html")
 
 
@@ -72,4 +87,4 @@ def logout():
 
 
 if __name__ == '__main__':
-    app.run(debug=True)
+    app.run(debug=True,port=8000)
